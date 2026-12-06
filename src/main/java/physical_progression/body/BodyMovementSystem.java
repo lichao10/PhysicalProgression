@@ -10,6 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 
 public final class BodyMovementSystem {
+  static final double CLIMB_ARM_SHARE = 0.2;
+
   public static void move(
       ServerPlayer p, PlayerConditioningData d, Movement m, boolean sprint, double spent) {
     var b = d.body;
@@ -46,8 +48,8 @@ public final class BodyMovementSystem {
     if (climb) {
       b.sessionVertical += Math.abs(m.vertical());
       b.sessionClimbDistance += Math.hypot(m.distance(), m.vertical());
-      ArmSystem.act(p, InteractionHand.MAIN_HAND, spent * 0.2, 1, true);
-      ArmSystem.act(p, InteractionHand.OFF_HAND, spent * 0.2, 1, true);
+      ArmSystem.act(p, InteractionHand.MAIN_HAND, spent * CLIMB_ARM_SHARE, 1, true);
+      ArmSystem.act(p, InteractionHand.OFF_HAND, spent * CLIMB_ARM_SHARE, 1, true);
       b.add(CLIMBING, spent * 0.5);
       b.add(GRIP, spent * 0.4);
       b.add(CORE, spent * 0.3);
