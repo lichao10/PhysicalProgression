@@ -1,8 +1,11 @@
 package physical_progression.body;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import physical_progression.arm.ArmSystem;
 import physical_progression.attachment.ModAttachments;
@@ -10,15 +13,23 @@ import physical_progression.config.ConditioningConfig;
 import physical_progression.network.ModNetworking.ClientSnapshot;
 
 public final class ClimbingSystem {
+  private static final double EPSILON = 1e-5;
+  private static final double MANTLE_REACH = 1.25;
+  private static final double PULL_SPEED = 0.15;
+
   private static final class Intent {
     int until, paidTick = -100;
-    boolean exhausted;
+    boolean exhausted, ascending, mantling;
   }
 
   private static final java.util.Map<Player, Intent> INPUT =
       java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
   public static void request(Player p, boolean held) {
+    request(p, held, held);
+  }
+
+  public static void request(Player p, boolean held, boolean ascending) {
     if (!held) {
       INPUT.remove(p);
       if (p instanceof ServerPlayer sp) {
@@ -29,16 +40,61 @@ public final class ClimbingSystem {
       return;
     }
     var input = INPUT.computeIfAbsent(p, k -> new Intent());
+    input.ascending = ascending;
     input.until = p.tickCount + 15;
   }
 
-  private static boolean contact(Player p) {
-    var direction = Vec3.directionFromRotation(0, p.getYRot());
-    var body =
-        p.getBoundingBox()
-            .deflate(0.02, 0.35, 0.02)
-            .expandTowards(direction.x * 0.16, 0, direction.z * 0.16);
-    return p.level().getBlockCollisions(p, body).iterator().hasNext();
+  private static double wallRise(Player p, Intent input) {
+    if (input == null || input.until < p.tickCount || input.exhausted || !eligible(p)) return 0;
+
+    // Measure the exposed face, not just the height left to climb. The last block of
+    // a tall wall has more wall below it, whereas a normal step has floor beside it.
+    var forward = Vec3.directionFromRotation(0, p.getYRot());
+    var box = p.getBoundingBox();
+    var column = box.deflate(0.02, 0, 0.02).expandTowards(0, -1.01, 0);
+    var probe = column.expandTowards(forward.x * 0.16, 0, forward.z * 0.16);
+    double floor = column.minY;
+    var faces = new ArrayList<AABB>();
+    for (var shape : p.level().getBlockCollisions(p, probe)) {
+      for (var part : shape.toAabbs()) {
+        if (!part.intersects(probe)) continue;
+        if (part.intersects(column)) {
+          if (part.maxY <= box.minY + EPSILON) floor = Math.max(floor, part.maxY);
+        } else faces.add(part);
+      }
+    }
+
+    faces.sort(Comparator.comparingDouble(part -> part.minY));
+    double bottom = floor, top = floor;
+    for (var part : faces) {
+      if (part.minY > top + EPSILON) {
+        if (top > box.minY + EPSILON) break; // A gap separates this ledge from an overhang.
+        bottom = part.minY;
+      }
+      top = Math.max(top, part.maxY);
+    }
+    return top - bottom > 1 + EPSILON && top > box.minY + EPSILON ? top - box.minY : 0;
+  }
+
+  private static void moveOnWall(Player p, Intent input, double speed, double rise) {
+    var velocity = p.getDeltaMovement();
+    if (input.ascending || input.mantling) {
+      var forward = Vec3.directionFromRotation(0, p.getYRot());
+      var box = p.getBoundingBox();
+      // A tap finishes a reachable pull-up. Recheck both parts of the path every tick.
+      double dx = forward.x * PULL_SPEED, dz = forward.z * PULL_SPEED;
+      input.mantling =
+          rise <= MANTLE_REACH
+              && p.level().noCollision(p, box.expandTowards(0, rise, 0))
+              && p.level().noCollision(p, box.move(0, rise, 0).expandTowards(dx, 0, dz));
+      if (input.mantling && rise <= speed + EPSILON) {
+        // Vanilla resolves vertical movement first, then carries the feet onto the ledge.
+        p.setDeltaMovement(dx, Math.max(0.005, rise), dz);
+        input.mantling = false;
+        return;
+      }
+    }
+    p.setDeltaMovement(velocity.x, input.ascending || input.mantling ? speed : 0, velocity.z);
   }
 
   private static boolean eligible(Player p) {
@@ -53,11 +109,10 @@ public final class ClimbingSystem {
 
   public static boolean canClimb(Player p) {
     var input = INPUT.get(p);
-    if (input == null
-        || input.until < p.tickCount
-        || input.exhausted
-        || !eligible(p)
-        || !contact(p)) return false;
+    return wallRise(p, input) > 0 && hasGrip(p, input);
+  }
+
+  private static boolean hasGrip(Player p, Intent input) {
     if (p instanceof ServerPlayer sp) {
       var d = sp.getData(ModAttachments.PLAYER);
       if (d.movementSuppression > 0) return false;
@@ -93,15 +148,13 @@ public final class ClimbingSystem {
 
   public static void tick(Player p) {
     var input = INPUT.get(p);
+    double rise = wallRise(p, input);
     if (p instanceof ServerPlayer sp) {
       var d = sp.getData(ModAttachments.PLAYER);
       d.body.climbEngaged = false;
-      if (!canClimb(p)) {
-        if (input != null
-            && input.until >= p.tickCount
-            && eligible(p)
-            && contact(p)
-            && d.movementSuppression == 0) input.exhausted = true;
+      if (rise == 0 || !hasGrip(p, input)) {
+        if (input != null) input.mantling = false;
+        if (rise > 0 && d.movementSuppression == 0) input.exhausted = true;
         d.body.climbExhausted = input != null && input.exhausted;
         return;
       }
@@ -127,13 +180,15 @@ public final class ClimbingSystem {
         d.body.add(BodyAbility.CORE, spent * 0.1);
         d.body.add(BodyAbility.CLIMBING, spent * 0.2);
       }
-    } else if (!canClimb(p)) return;
+    } else if (rise == 0 || !hasGrip(p, input)) {
+      if (input != null) input.mantling = false;
+      return;
+    }
     double ability =
         p instanceof ServerPlayer sp
             ? sp.getData(ModAttachments.PLAYER).body.value(BodyAbility.CLIMBING)
             : p.getData(ClientSnapshot.TYPE).attribute("climbing");
-    var velocity = p.getDeltaMovement();
-    p.setDeltaMovement(velocity.x, speed(ability), velocity.z);
+    moveOnWall(p, input, speed(ability), rise);
     p.resetFallDistance();
   }
 }
