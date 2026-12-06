@@ -1,0 +1,34 @@
+package physical_progression;
+
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.neoforge.common.NeoForge;
+import physical_progression.client.ConditioningClient;
+import physical_progression.datamap.ItemWeightData;
+import physical_progression.event.*;
+import physical_progression.network.ModNetworking;
+
+/** The selected version registers only its own events. Server startup never links client classes. */
+public final class Variant {
+  public static void start(IEventBus mod, ModContainer container, boolean client) {
+    new Conditioning(mod, container);
+    mod.register(ItemWeightData.class);
+    mod.register(ModNetworking.class);
+    IEventBus game = NeoForge.EVENT_BUS;
+    game.register(CombatEventHandler.class);
+    game.register(ConditioningCommands.class);
+    game.register(ItemUseEventHandler.class);
+    game.register(PlayerTickHandler.class);
+    if (client) Client.start(mod, game);
+  }
+
+  private static final class Client {
+    static void start(IEventBus mod, IEventBus game) {
+      mod.addListener(ConditioningClient::layers);
+      mod.addListener(ConditioningClient::keys);
+      game.addListener(ConditioningClient::climb);
+      game.addListener(ConditioningClient::use);
+      game.addListener(ConditioningClient::tick);
+    }
+  }
+}
