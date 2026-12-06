@@ -164,10 +164,21 @@ public class ConditioningScreen extends Screen {
     if (my >= top + 40 && my < top + 264) tips.addAll(content.tooltip);
     g.pose().popMatrix();
     if (!tips.isEmpty()) {
+      // Deferred tooltips use screen coordinates, outside the scaled and clipped panel.
+      int wrap = Math.clamp(Math.max(mouseX, width - mouseX) - 20, 1, 230);
       var lines = new ArrayList<net.minecraft.util.FormattedCharSequence>();
-      for (var tip : tips) lines.addAll(font.split(tip, Math.min(230, width - 20)));
-      g.setTooltipForNextFrame(font, lines, mouseX, mouseY);
+      for (var tip : tips) lines.addAll(font.split(tip, wrap));
+      g.setTooltipForNextFrame(
+          font, lines, ConditioningScreen::positionTooltip, mouseX, mouseY, false);
     }
+  }
+
+  private static org.joml.Vector2i positionTooltip(
+      int width, int height, int mouseX, int mouseY, int textWidth, int textHeight) {
+    int x = mouseX >= textWidth + 20 ? mouseX - textWidth - 12 : mouseX + 12;
+    return new org.joml.Vector2i(
+        Math.clamp(x, 6, Math.max(6, width - textWidth - 6)),
+        Math.clamp(mouseY - 12, 6, Math.max(6, height - textHeight - 8)));
   }
 
   protected ClientConditioningData snapshot() {
@@ -218,7 +229,10 @@ public class ConditioningScreen extends Screen {
 
   @Override
   public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-    if (x / scale >= left + 221 && y / scale >= top + 37 && y / scale < top + 266) {
+    if (x / scale >= left + 221
+        && x / scale < left + 513
+        && y / scale >= top + 37
+        && y / scale < top + 266) {
       scroll = Math.clamp(scroll - vertical * 14, 0, maxScroll);
       return true;
     }
