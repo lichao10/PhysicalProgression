@@ -109,7 +109,7 @@ public final class ConditioningConfig {
       case "maximumBreathBonus" -> "肺活量训练带来的最大额外空气容量比例。";
       case "climbCostPerBlock" -> "攀爬每格基础体力消耗，计入垂直距离。";
       case "trainingXpMultiplier" -> "所有有效训练 XP 的总倍率。默认 2.0 为原来的两倍，1.0 为原速，0.0 关闭新训练收益；不会翻倍已有 XP。";
-      case "baseClimbingSpeed" -> "贴墙按住跳跃键（默认空格）的基础上升速度，格/tick；20 tick = 1 秒。";
+      case "baseClimbingSpeed" -> "贴墙按住攀爬键（默认 V）的基础上升速度，格/tick；20 tick = 1 秒。";
       case "climbingSpeedPerAbility" -> "攀爬能力每超过初始指数 1.0 一点带来的速度增量。";
       case "maximumClimbingSpeed" -> "攀爬上升速度上限，优先于基础速度；实际移动受碰撞和物理影响。";
       case "breathTrainingBaseXp" -> "单次憋气训练基础 XP，另乘实际空气消耗比例、训练质量与总训练倍率。";
