@@ -109,13 +109,13 @@ public final class ConditioningConfig {
       case "maximumBreathBonus" -> "肺活量训练带来的最大额外空气容量比例。";
       case "climbCostPerBlock" -> "攀爬每格基础体力消耗，计入垂直距离。";
       case "trainingXpMultiplier" -> "所有有效训练 XP 的总倍率。默认 2.0 为原来的两倍，1.0 为原速，0.0 关闭新训练收益；不会翻倍已有 XP。";
-      case "baseClimbingSpeed" -> "贴墙按住攀爬键（默认 V）的基础上升速度，格/tick；20 tick = 1 秒。";
+      case "baseClimbingSpeed" -> "开启攀爬能力（默认 V 切换）后，贴墙按住跳跃键时的基础上升速度，格/tick；20 tick = 1 秒。";
       case "climbingSpeedPerAbility" -> "攀爬能力每超过初始指数 1.0 一点带来的速度增量。";
       case "maximumClimbingSpeed" -> "攀爬上升速度上限，优先于基础速度；实际移动受碰撞和物理影响。";
       case "breathTrainingBaseXp" -> "单次憋气训练基础 XP，另乘实际空气消耗比例、训练质量与总训练倍率。";
       case "recoverySpeedMultiplier" -> "全身、腿部与双臂恢复速度的总倍率，对已有玩家也生效；1.5 表示恢复快 50%。";
-      case "climbingHoldStaminaPerSecond" -> "抓墙或悬挂的每秒全身体力消耗，另计实际上爬距离消耗。";
-      case "climbingHoldArmCostPerSecond" -> "抓墙或悬挂的每秒单臂基础消耗，乘以手臂能力与疲劳修正。";
+      case "climbingHoldStaminaPerSecond" -> "攀爬每秒抓墙体力消耗，另计距离消耗。悬停按正常上爬总消耗的 75% 计算。";
+      case "climbingHoldArmCostPerSecond" -> "攀爬每秒单臂抓墙消耗，受手臂能力与疲劳影响。悬停按正常上爬总消耗的 75% 计算。";
       case "trainingSessionLoadLimit" -> "一个训练分段累计负荷达到容量的该比例时自动结算，避免长距离行走被判为过度训练。";
       case "lungsGrowthStep" -> "肺活量每次适应的能力指数步长；默认 0.1，使首次空气容量提升约 0.45 秒。";
       case "climbingGrowthStep" -> "攀爬每次适应的能力指数步长；默认 0.1，使首次基础速度提高约 2.5%。";

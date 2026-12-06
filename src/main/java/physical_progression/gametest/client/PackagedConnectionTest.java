@@ -71,7 +71,7 @@ public final class PackagedConnectionTest {
         return;
       }
       com.mojang.logging.LogUtils.getLogger()
-          .info("CONNECTION_QA connected player={} protocol=6", mc.player.getGameProfile().name());
+          .info("CONNECTION_QA connected player={} protocol=7", mc.player.getGameProfile().name());
       mc.player.connection.sendCommand("tp @s 0.65 64 0.5 -90 0");
       phase = 2;
       ticks = 0;
@@ -81,14 +81,16 @@ public final class PackagedConnectionTest {
       if (++ticks < 40) return;
       startY = mc.player.getY();
       startStamina = d.resource("stamina");
-      physical_progression.client.ConditioningClient.CLIMB.setDown(true);
+      if (!physical_progression.client.ConditioningClient.climbingEnabled())
+        physical_progression.client.ConditioningClient.CLIMB.setDown(true);
+      mc.options.keyJump.setDown(true);
       phase = 3;
       ticks = 0;
       return;
     }
     if (phase == 3) {
-      // Keep synthetic input held when the unattended window loses focus.
-      physical_progression.client.ConditioningClient.CLIMB.setDown(true);
+      // V enables the ability, while held Jump drives ascent.
+      physical_progression.client.ConditioningClient.CLIMB.setDown(false);
       ticks++;
       if (ticks == 100) {
         require(mc.player.getY() > startY + 1, "climb input produces actual upward movement");
@@ -107,6 +109,7 @@ public final class PackagedConnectionTest {
                 d.resources.getStringOr("activity", ""));
       }
       if (d.resources.getBooleanOr("climbExhausted", false)) {
+        mc.options.keyJump.setDown(false);
         physical_progression.client.ConditioningClient.CLIMB.setDown(false);
         phase = 4;
         ticks = 0;

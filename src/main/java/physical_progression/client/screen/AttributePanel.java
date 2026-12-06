@@ -1,6 +1,7 @@
 package physical_progression.client.screen;
 
 import net.minecraft.network.chat.Component;
+import physical_progression.client.ConditioningClient;
 import physical_progression.client.widget.ConditioningBar;
 
 public final class AttributePanel {
@@ -117,6 +118,11 @@ public final class AttributePanel {
 
   public static void climbing(PanelContext p) {
     p.heading("ui.physical_progression.climbing");
+    p.row(
+        "ui.physical_progression.climb_enabled",
+        Component.translatable(ConditioningClient.climbingEnabled() ? "options.on" : "options.off")
+            .getString(),
+        null);
     p.attr("climbing");
     p.attr("grip");
     p.attr("core");
@@ -143,7 +149,13 @@ public final class AttributePanel {
             + PanelContext.number(p.data.attribute("climbingRequired"))
             + " XP",
         null);
-    p.text("tooltip.physical_progression.climbing");
+    var options = net.minecraft.client.Minecraft.getInstance().options;
+    p.text(
+        Component.translatable(
+            "ui.physical_progression.climbing_controls",
+            ConditioningClient.CLIMB.getTranslatedKeyMessage(),
+            options.keyUse.getTranslatedKeyMessage(),
+            options.keyJump.getTranslatedKeyMessage()));
   }
 
   private static void capacity(PanelContext p, String key) {

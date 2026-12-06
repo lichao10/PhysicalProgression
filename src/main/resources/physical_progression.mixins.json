@@ -10,6 +10,9 @@
     "BreathMixin",
     "ClimbingMixin"
   ],
+  "client": [
+    "HangingInputMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   },

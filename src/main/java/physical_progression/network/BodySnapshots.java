@@ -172,8 +172,9 @@ public final class BodySnapshots {
     t.putDouble("lungsRecovery", 0.05 * (b.value(BodyAbility.LUNGS) - 1));
     t.putDouble("breathBonus", DerivedPerformance.breathBonus(b));
     t.putDouble("climbingSpeed", ClimbingSystem.speed(b.value(BodyAbility.CLIMBING)) * 20);
-    t.putDouble("climbingHoldCost", ConditioningConfig.CLIMB_HOLD_COST.get());
-    t.putDouble("climbingArmHoldCost", ConditioningConfig.CLIMB_ARM_HOLD_COST.get());
+    var hanging = ClimbingSystem.gripCost(d, ClimbingSystem.Grip.HANGING);
+    t.putDouble("climbingHoldCost", hanging.stamina() * 20);
+    t.putDouble("climbingArmHoldCost", hanging.arm() * 20);
     t.putDouble("climbingMoveCost", ConditioningConfig.CLIMB_COST.get());
     t.putDouble("minimumFatigue", ConditioningConfig.MIN_FATIGUE.get());
     t.putDouble("optimalFatigue", ConditioningConfig.OPTIMAL.get());
