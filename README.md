@@ -8,7 +8,7 @@ Physical Progression is a Minecraft mod that develops your character's physical 
 
 - **Physical development:** improve cardio, lung capacity, leg and arm strength and endurance, grip, core strength, explosiveness, mobility, recovery and climbing ability.
 - **Stamina and recovery:** manage separate stamina resources for the whole body, legs and each arm. Walking allows recovery; standing still restores stamina faster.
-- **Wall climbing:** on walls taller than one block, hold **V** (rebindable) to climb and pull yourself over a clear ledge. With both hands empty, hold **Use** (right-click) to hang. Press **Jump** (Space) near the top to pull up, or hold it to climb from lower down. Release your grip to drop. Climbing and hanging drain stamina.
+- **Wall climbing:** press **V** to enable or disable climbing (off by default). On walls taller than one block, hold **Jump** (Space) to climb and release it to slide down slowly. Exhaustion makes you fall. With both hands empty, click **Use** (right-click) to hang and look around or open a menu. Click again to drop or hold **Jump** to resume. Hanging costs about 75% as much as climbing.
 - **Body overview:** press **C** to view your own player model, current resources and long-term physical abilities.
 - **Training history:** inspect recent sessions, including duration, intensity, resource consumption and growth results.
 - **Adjustable interface:** customize HUD, text, training notification and menu sizes. Compact resource indicators appear at the left center by default, with a bottom-left option. Recovered resources fade out, and low stamina displays a percentage.

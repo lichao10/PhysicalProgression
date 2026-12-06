@@ -38,33 +38,30 @@ public final class PanelContext {
     y += 20;
   }
 
-  public void row(String key, String value, String tip) {
+  public boolean row(String key, String value, String tip) {
     var font = Minecraft.getInstance().font;
     String label = Component.translatable(key).getString();
     String display = font.plainSubstrByWidth(value, (int) (width * 0.55));
     int valueWidth = font.width(display);
-    g.drawString(
-        font,
-        font.plainSubstrByWidth(label, Math.max(25, width - valueWidth - 9)),
-        x,
-        y,
-        0xFFDDDDDD);
+    String shownLabel = font.plainSubstrByWidth(label, Math.max(25, width - valueWidth - 9));
+    g.drawString(font, shownLabel, x, y, 0xFFDDDDDD);
     g.drawString(font, display, x + width - valueWidth, y, 0xFFFFFFFF);
-    if (mouseX >= x && mouseX < x + width && mouseY >= y - 1 && mouseY < y + 12) {
+    boolean hovered = mouseX >= x && mouseX < x + width && mouseY >= y - 1 && mouseY < y + 12;
+    if (hovered && (tip != null || !shownLabel.equals(label) || !display.equals(value))) {
       g.fill(x, y + 10, x + width, y + 11, 0xFF8E835F);
       tooltip.add(Component.translatable(key));
       if (!display.equals(value)) tooltip.add(Component.literal(value));
       if (tip != null) tooltip.add(Component.translatable(tip));
     }
     y += 14;
+    return hovered;
   }
 
   public void attr(String key) {
-    row(
+    if (row(
         "attribute.physical_progression." + key,
         number(data.attribute(key)),
-        "tooltip.physical_progression." + key);
-    if (mouseX >= x && mouseX < x + width && mouseY >= y - 15 && mouseY < y - 2) {
+        "tooltip.physical_progression." + key)) {
       tooltip.add(Component.literal(String.format(Locale.ROOT, "%.4f", data.attribute(key))));
       if (data.attribute(key + "Required") > 0)
         tooltip.add(
@@ -77,8 +74,15 @@ public final class PanelContext {
   }
 
   public void text(String key) {
-    g.drawWordWrap(
-        Minecraft.getInstance().font, Component.translatable(key), x, y, width, 0xFFBBBBBB);
-    y += 24;
+    text(Component.translatable(key));
+  }
+
+  public void text(Component message) {
+    var font = Minecraft.getInstance().font;
+    y += 3;
+    for (var line : font.split(message, width)) {
+      g.drawString(font, line, x, y, 0xFFBBBBBB);
+      y += font.lineHeight + 2;
+    }
   }
 }
