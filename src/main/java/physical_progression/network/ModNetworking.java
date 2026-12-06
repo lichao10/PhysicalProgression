@@ -13,7 +13,7 @@ import physical_progression.config.ConditioningConfig;
 public final class ModNetworking {
   @SubscribeEvent
   public static void register(RegisterPayloadHandlersEvent e) {
-    var registrar = e.registrar("6");
+    var registrar = e.registrar("7");
     registrar.playToClient(
         SyncConditioningDataPayload.TYPE,
         SyncConditioningDataPayload.STREAM_CODEC,
@@ -37,7 +37,7 @@ public final class ModNetworking {
             context.enqueueWork(
                 () -> {
                   physical_progression.body.ClimbingSystem.request(
-                      context.player(), payload.held(), payload.ascending());
+                      context.player(), payload.grip());
                   if (context.player() instanceof ServerPlayer p)
                     physical_progression.stamina.MovementTracker.requestInput(p, payload.moving());
                 }));
@@ -61,7 +61,8 @@ public final class ModNetworking {
     var d = p.getData(ModAttachments.PLAYER);
     boolean exhausted =
         d.lastSent != null
-            && ((d.stamina.current <= 0 && d.lastSent.stamina() > 0)
+            && (d.body.climbExhausted != d.lastSent.values().getBooleanOr("climbExhausted", false)
+                || (d.stamina.current <= 0 && d.lastSent.stamina() > 0)
                 || (d.body.legs.current <= 0 && d.lastSent.values().getDoubleOr("legs", 0.0) > 0)
                 || (d.left.endurance.current <= 0
                     && d.lastSent.values().getDoubleOr("left", 0.0) > 0)

@@ -16,6 +16,8 @@ public final class ConditioningClientConfig {
   }
 
   private static final ModConfigSpec.Builder B = new ModConfigSpec.Builder();
+  public static final ModConfigSpec.BooleanValue CLIMB_ENABLED =
+      B.define("climbingEnabled", false);
   public static final ModConfigSpec.EnumValue<HudMode> HUD_MODE =
       B.defineEnum("hudMode", HudMode.CONTEXTUAL);
   public static final ModConfigSpec.EnumValue<HudAnchor> HUD_ANCHOR =
