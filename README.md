@@ -13,3 +13,11 @@ Physical Progression is a Minecraft mod that develops your character's physical 
 - **Training history:** inspect recent sessions, including duration, intensity, resource consumption and growth results.
 - **Adjustable interface:** customize HUD, text, training notification and menu sizes. Compact resource indicators appear at the left center by default, with a bottom-left option. Recovered resources fade out, and low stamina displays a percentage.
 - **Configurable progression:** adjust activity costs, recovery and growth through external configuration files.
+
+## Installation
+
+[Download the universal NeoForge JAR](https://github.com/lichao10/PhysicalProgression/releases/tag/v1.0.3-universal-neoforge). One file supports Minecraft **1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and 26.2**. Use Java 21 for these 1.21 versions and Java 25 for both 26 versions.
+
+Remove the previous Physical Progression JAR before installing the universal file. In multiplayer, use the same JAR and Minecraft version on both sides. Version 1.0.3 retains the 1.0.2 save keys, configuration and network protocol. Integrations that directly reference internal Java classes or mixins need to account for the new version-specific packages.
+
+[Build and test the universal JAR](compatibility/README.md)

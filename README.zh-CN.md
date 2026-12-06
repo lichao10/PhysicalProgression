@@ -13,3 +13,11 @@ Physical Progression 是一个通过日常活动提升角色身体能力的 Mine
 - **训练记录：**查看近期训练，包括时长、强度、资源消耗和成长结果。
 - **界面调整：**自定义 HUD、文字、训练提示和菜单大小。紧凑资源提示默认显示在左侧中部，也可切换到左下角。资源恢复后淡出，低耐力时显示百分比。
 - **成长配置：**通过外部配置文件调整活动消耗、恢复和成长数值。
+
+## 安装
+
+[下载 NeoForge 通用 JAR](https://github.com/lichao10/PhysicalProgression/releases/tag/v1.0.3-universal-neoforge)。同一文件支持 Minecraft **1.21.1、1.21.4、1.21.8、1.21.11、26.1.2 和 26.2**。上述 1.21 版本使用 Java 21，两个 26 版本使用 Java 25。
+
+安装前请移出旧版 Physical Progression，每个实例只保留一个 JAR。联机时客户端与服务端应使用相同的 Minecraft 版本和通用包。1.0.3 沿用 1.0.2 的存档键、配置和网络协议。直接引用内部 Java 类或 Mixin 的第三方扩展需要核对新的版本包名。
+
+[构建与测试通用包](compatibility/README.md)
