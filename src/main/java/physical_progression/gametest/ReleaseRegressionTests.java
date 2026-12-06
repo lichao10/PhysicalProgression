@@ -59,6 +59,140 @@ public final class ReleaseRegressionTests {
     p.setPos(base.getX() + 0.65, p.getY(), base.getZ() + 0.5);
   }
 
+  private static TestPlayer ledgePlayer(GameTestHelper h) {
+    var p = new TestPlayer(h);
+    // Build above the template's barrier roof so the player starts in clear air.
+    p.setPos(p.getX(), p.getY() + 3, p.getZ());
+    return p;
+  }
+
+  private static void gripStep(TestPlayer p, boolean held, boolean ascending) {
+    ClimbingSystem.request(p, held, ascending);
+    ClimbingSystem.tick(p);
+    p.move(MoverType.SELF, p.getDeltaMovement());
+    tick(p);
+    // The standalone player does not run vanilla travel between simulated ticks.
+    var v = p.getDeltaMovement();
+    p.setDeltaMovement(v.x * 0.91, (v.y - 0.08) * 0.98, v.z * 0.91);
+  }
+
+  @GameTest(template = "empty")
+  public static void wallJumpAndManualGrip(GameTestHelper h) {
+    var p = ledgePlayer(h);
+    var d = p.getData(ModAttachments.PLAYER);
+    wall(p, 5);
+    double y = p.getY();
+    p.setDeltaMovement(0, 0.42, 0);
+    gripStep(p, false, true);
+    h.assertTrue(
+        !p.onClimbable() && Math.abs(p.getY() - y - 0.42) < 1e-5,
+        "jump alone keeps full impulse at a wall");
+    y = p.getY();
+    double stamina = d.stamina.current, left = d.left.endurance.current;
+    for (int i = 0; i < 10; i++) gripStep(p, true, false);
+    h.assertTrue(
+        Math.abs(p.getY() - y) < 1e-5
+            && d.body.climbEngaged
+            && d.stamina.current < stamina
+            && d.left.endurance.current < left,
+        "hanging in place pays hold costs");
+    gripStep(p, false, false);
+    h.assertTrue(
+        !p.onClimbable() && p.getY() < y,
+        "releasing grip lets the player fall");
+    h.succeed();
+  }
+
+  @GameTest(template = "empty")
+  public static void singleStepNeverGrips(GameTestHelper h) {
+    var p = ledgePlayer(h);
+    var d = p.getData(ModAttachments.PLAYER);
+    var base = p.blockPosition();
+    wall(p, 1);
+    double stamina = d.stamina.current, arm = d.left.endurance.current;
+    for (boolean grounded : new boolean[] {false, true}) {
+      if (grounded) {
+        // The step is part of solid terrain, with more stone under both player and wall.
+        p.level().setBlockAndUpdate(base.below(), Blocks.STONE.defaultBlockState());
+        p.level().setBlockAndUpdate(base.east().below(), Blocks.STONE.defaultBlockState());
+      }
+      for (double offset : new double[] {0, 0.42, 0.95}) {
+        p.setPos(p.getX(), base.getY() + offset, p.getZ());
+        for (boolean ascending : new boolean[] {false, true}) {
+          p.tickCount++;
+          p.setDeltaMovement(0, 0.42, 0);
+          p.fallDistance = 2;
+          ClimbingSystem.request(p, true, ascending);
+          ClimbingSystem.tick(p);
+          h.assertTrue(
+              !p.onClimbable()
+                  && !d.body.climbEngaged
+                  && !d.body.climbExhausted
+                  && p.getDeltaMovement().y == 0.42
+                  && p.fallDistance == 2
+                  && d.stamina.current == stamina
+                  && d.left.endurance.current == arm,
+              "a one-block step never takes grip");
+        }
+      }
+    }
+    h.succeed();
+  }
+
+  private static void checkLanding(GameTestHelper h, TestPlayer p, double top, boolean tap) {
+    int edge = p.blockPosition().getX() + 1;
+    gripStep(p, true, false);
+    for (int i = 0; i < 40; i++) {
+      gripStep(p, true, !tap || i == 0);
+      if (p.getY() >= top && p.getBoundingBox().maxX > edge) break;
+    }
+    ClimbingSystem.request(p, false, false);
+    p.move(MoverType.SELF, new net.minecraft.world.phys.Vec3(0, -0.5, 0));
+    h.assertTrue(
+        p.onGround()
+            && Math.abs(p.getY() - top) < 1e-5
+            && p.level().noCollision(p, p.getBoundingBox()),
+        "mantle finds footing without walking");
+    h.succeed();
+  }
+
+  @GameTest(template = "empty")
+  public static void climbOntoWallTop(GameTestHelper h) {
+    var p = ledgePlayer(h);
+    wall(p, 3);
+    checkLanding(h, p, p.blockPosition().getY() + 3, false);
+  }
+
+  @GameTest(template = "empty")
+  public static void tapJumpOntoSlab(GameTestHelper h) {
+    var p = ledgePlayer(h);
+    var base = p.blockPosition();
+    wall(p, 1);
+    p.level().setBlockAndUpdate(base.east().above(), Blocks.STONE_SLAB.defaultBlockState());
+    p.setPos(p.getX(), base.getY() + 0.25, p.getZ());
+    checkLanding(h, p, base.getY() + 1.5, true);
+  }
+
+  @GameTest(template = "empty")
+  public static void blockedMantleNeedsHeadroom(GameTestHelper h) {
+    var p = ledgePlayer(h);
+    var base = p.blockPosition();
+    wall(p, 2);
+    p.setPos(p.getX(), base.getY() + 1.5, p.getZ());
+    p.level().setBlockAndUpdate(base.east().above(3), Blocks.STONE.defaultBlockState());
+    gripStep(p, true, false);
+    h.assertTrue(
+        p.onClimbable(), "can hang below the overhang");
+    for (int i = 0; i < 15; i++) {
+      gripStep(p, true, i == 0);
+      h.assertTrue(
+          p.getBoundingBox().maxX <= base.getX() + 1 + 1e-5
+              && p.level().noCollision(p, p.getBoundingBox()),
+          "cannot mantle through a low overhang");
+    }
+    h.succeed();
+  }
+
   @GameTest(template = "empty")
   public static void paidCeilingHoldAndExhaustion(GameTestHelper h) {
     var p = new TestPlayer(h);
@@ -242,11 +376,15 @@ public final class ReleaseRegressionTests {
         new net.minecraft.network.RegistryFriendlyByteBuf(
             io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
     try {
-      var input = new ClimbInputPayload(true, false);
-      ClimbInputPayload.STREAM_CODEC.encode(buf, input);
-      h.assertTrue(
-          ClimbInputPayload.STREAM_CODEC.decode(buf).equals(input),
-          "intent codec preserves independent jump and movement input");
+      for (var input :
+          new ClimbInputPayload[] {
+            new ClimbInputPayload(true, false, true), new ClimbInputPayload(true, true, false)
+          }) {
+        ClimbInputPayload.STREAM_CODEC.encode(buf, input);
+        h.assertTrue(
+            ClimbInputPayload.STREAM_CODEC.decode(buf).equals(input),
+            "intent codec preserves independent grip, ascent and movement input");
+      }
     } finally {
       buf.release();
     }
