@@ -71,7 +71,7 @@ public final class PackagedConnectionTest {
         return;
       }
       com.mojang.logging.LogUtils.getLogger()
-          .info("CONNECTION_QA connected player={} protocol=5", mc.player.getGameProfile().name());
+          .info("CONNECTION_QA connected player={} protocol=6", mc.player.getGameProfile().name());
       mc.player.connection.sendCommand("tp @s 0.65 64 0.5 -90 0");
       phase = 2;
       ticks = 0;
@@ -81,19 +81,17 @@ public final class PackagedConnectionTest {
       if (++ticks < 40) return;
       startY = mc.player.getY();
       startStamina = d.resource("stamina");
-      mc.options.keyJump.setDown(true);
+      physical_progression.client.ConditioningClient.CLIMB.setDown(true);
       phase = 3;
       ticks = 0;
       return;
     }
     if (phase == 3) {
       // Keep synthetic input held when the unattended window loses focus.
-      mc.options.keyJump.setDown(true);
-      net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
-          new physical_progression.network.ClimbInputPayload(true, false));
+      physical_progression.client.ConditioningClient.CLIMB.setDown(true);
       ticks++;
       if (ticks == 100) {
-        require(mc.player.getY() > startY + 1, "jump input produces actual upward movement");
+        require(mc.player.getY() > startY + 1, "climb input produces actual upward movement");
         require(
             d.resource("stamina") < startStamina - 3
                 && d.resource("left") < 28
@@ -109,7 +107,7 @@ public final class PackagedConnectionTest {
                 d.resources.getStringOr("activity", ""));
       }
       if (d.resources.getBooleanOr("climbExhausted", false)) {
-        mc.options.keyJump.setDown(false);
+        physical_progression.client.ConditioningClient.CLIMB.setDown(false);
         phase = 4;
         ticks = 0;
         return;
@@ -162,7 +160,7 @@ public final class PackagedConnectionTest {
               savedId,
               d.attributes.getCompoundOrEmpty("lastSession").getLongOr("id", 0L));
       finished = true;
-      mc.options.keyJump.setDown(false);
+      physical_progression.client.ConditioningClient.CLIMB.setDown(false);
       mc.player.connection.getConnection().disconnect(Component.literal("QA complete"));
       mc.stop();
     }

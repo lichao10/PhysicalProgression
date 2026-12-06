@@ -255,7 +255,7 @@ abstract class ConditioningGameTestVerifier extends DefaultTask {
 tasks.register('verifyGameTests', ConditioningGameTestVerifier) {
     dependsOn tasks.named('runGameTestServer')
     testLog.set(layout.projectDirectory.file('run/logs/latest.log'))
-    expectedCount.set(32)
+    expectedCount.set(37)
 }
 
 // Source distribution contains the files needed to build and maintain this single-loader mod.
