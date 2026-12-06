@@ -1,0 +1,14 @@
+allprojects {
+    afterEvaluate { project ->
+        tasks.register('exportUniversalClasspath') {
+            doLast {
+                def dir = project.file('build/moddev')
+                dir.mkdirs()
+                new File(dir, 'universal-compile.txt').text = project.sourceSets.main.compileClasspath.asPath
+                def t = project.tasks.named('runGameTestServer').get()
+                new File(dir, 'universal-tests.json').text = groovy.json.JsonOutput.toJson(
+                    [main: t.mainClass.get(), classpath: t.classpathProvider.files.collect { it.absolutePath }])
+            }
+        }
+    }
+}
