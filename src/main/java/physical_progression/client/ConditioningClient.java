@@ -25,30 +25,55 @@ public final class ConditioningClient {
           GLFW.GLFW_KEY_C,
           "key.categories.physical_progression");
 
-  private static boolean climbHeld, movementHeld;
+  public static final KeyMapping CLIMB =
+      new KeyMapping(
+          "key.physical_progression.climb",
+          KeyConflictContext.IN_GAME,
+          InputConstants.Type.KEYSYM,
+          GLFW.GLFW_KEY_V,
+          "key.categories.physical_progression");
+
+  private static final int GRAB_DELAY_TICKS = 4;
+  private static int useTicks;
+  private static boolean climbHeld, ascendingHeld, movementHeld;
 
   @SubscribeEvent
   public static void climb(ClientTickEvent.Pre e) {
     var mc = Minecraft.getInstance();
     if (mc.player == null) {
-      climbHeld = movementHeld = false;
+      climbHeld = ascendingHeld = movementHeld = false;
+      useTicks = 0;
       return;
     }
-    boolean held = mc.screen == null && mc.options.keyJump.isDown();
+    boolean playing = mc.screen == null;
+    boolean jump = playing && mc.options.keyJump.isDown();
+    boolean climb = playing && CLIMB.isDown();
+    // Leave short clicks and both hands' item interactions to vanilla.
+    boolean grab =
+        playing
+            && mc.options.keyUse.isDown()
+            && mc.player.getMainHandItem().isEmpty()
+            && mc.player.getOffhandItem().isEmpty()
+            && !mc.player.isUsingItem();
+    useTicks = grab ? Math.min(useTicks + 1, GRAB_DELAY_TICKS) : 0;
+    boolean held = climb || useTicks == GRAB_DELAY_TICKS;
+    boolean ascending = climb || held && jump;
     boolean moving =
-        mc.screen == null
+        playing
             && (mc.options.keyUp.isDown()
                 || mc.options.keyDown.isDown()
                 || mc.options.keyLeft.isDown()
                 || mc.options.keyRight.isDown()
-                || held);
-    physical_progression.body.ClimbingSystem.request(mc.player, held);
+                || jump);
+    physical_progression.body.ClimbingSystem.request(mc.player, held, ascending);
     if (held != climbHeld
+        || ascending != ascendingHeld
         || moving != movementHeld
         || (held || moving) && mc.player.tickCount % 5 == 0)
       net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
-          new physical_progression.network.ClimbInputPayload(held, moving));
+          new physical_progression.network.ClimbInputPayload(held, ascending, moving));
     climbHeld = held;
+    ascendingHeld = ascending;
     movementHeld = moving;
     physical_progression.body.ClimbingSystem.tick(mc.player);
   }
@@ -63,6 +88,7 @@ public final class ConditioningClient {
   @SubscribeEvent
   public static void keys(RegisterKeyMappingsEvent e) {
     e.register(OPEN_SCREEN);
+    e.register(CLIMB);
   }
 
   @SubscribeEvent
