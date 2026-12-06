@@ -6,6 +6,7 @@ import com.mojang.authlib.GameProfile;
 import physical_progression.arm.*;
 import physical_progression.attachment.*;
 import physical_progression.body.*;
+import physical_progression.body.ClimbingSystem.Grip;
 import physical_progression.network.*;
 import physical_progression.stamina.*;
 import java.util.UUID;
@@ -66,8 +67,8 @@ public final class ReleaseRegressionTests {
     return p;
   }
 
-  private static void gripStep(TestPlayer p, boolean held, boolean ascending) {
-    ClimbingSystem.request(p, held, ascending);
+  private static void gripStep(TestPlayer p, Grip grip) {
+    ClimbingSystem.request(p, grip);
     ClimbingSystem.tick(p);
     p.move(MoverType.SELF, p.getDeltaMovement());
     tick(p);
@@ -83,20 +84,20 @@ public final class ReleaseRegressionTests {
     wall(p, 5);
     double y = p.getY();
     p.setDeltaMovement(0, 0.42, 0);
-    gripStep(p, false, true);
+    gripStep(p, Grip.OFF);
     h.assertTrue(
         !p.onClimbable() && Math.abs(p.getY() - y - 0.42) < 1e-5,
         "jump alone keeps full impulse at a wall");
     y = p.getY();
     double stamina = d.stamina.current, left = d.left.endurance.current;
-    for (int i = 0; i < 10; i++) gripStep(p, true, false);
+    for (int i = 0; i < 10; i++) gripStep(p, Grip.HANGING);
     h.assertTrue(
         Math.abs(p.getY() - y) < 1e-5
             && d.body.climbEngaged
             && d.stamina.current < stamina
             && d.left.endurance.current < left,
         "hanging in place pays hold costs");
-    gripStep(p, false, false);
+    gripStep(p, Grip.OFF);
     h.assertTrue(
         !p.onClimbable() && p.getY() < y,
         "releasing grip lets the player fall");
@@ -118,11 +119,11 @@ public final class ReleaseRegressionTests {
       }
       for (double offset : new double[] {0, 0.42, 0.95}) {
         p.setPos(p.getX(), base.getY() + offset, p.getZ());
-        for (boolean ascending : new boolean[] {false, true}) {
+        for (var grip : Grip.values()) {
           p.tickCount++;
           p.setDeltaMovement(0, 0.42, 0);
           p.fallDistance = 2;
-          ClimbingSystem.request(p, true, ascending);
+          ClimbingSystem.request(p, grip);
           ClimbingSystem.tick(p);
           h.assertTrue(
               !p.onClimbable()
@@ -139,14 +140,13 @@ public final class ReleaseRegressionTests {
     h.succeed();
   }
 
-  private static void checkLanding(GameTestHelper h, TestPlayer p, double top, boolean tap) {
+  private static void checkLanding(GameTestHelper h, TestPlayer p, double top) {
     int edge = p.blockPosition().getX() + 1;
-    gripStep(p, true, false);
     for (int i = 0; i < 40; i++) {
-      gripStep(p, true, !tap || i == 0);
+      gripStep(p, Grip.CLIMBING);
       if (p.getY() >= top && p.getBoundingBox().maxX > edge) break;
     }
-    ClimbingSystem.request(p, false, false);
+    ClimbingSystem.request(p, Grip.OFF);
     p.move(MoverType.SELF, new net.minecraft.world.phys.Vec3(0, -0.5, 0));
     h.assertTrue(
         p.onGround()
@@ -160,17 +160,135 @@ public final class ReleaseRegressionTests {
   public static void climbOntoWallTop(GameTestHelper h) {
     var p = ledgePlayer(h);
     wall(p, 3);
-    checkLanding(h, p, p.blockPosition().getY() + 3, false);
+    checkLanding(h, p, p.blockPosition().getY() + 3);
   }
 
   @GameTest(template = "empty")
-  public static void tapJumpOntoSlab(GameTestHelper h) {
+  public static void climbOntoSlab(GameTestHelper h) {
     var p = ledgePlayer(h);
     var base = p.blockPosition();
     wall(p, 1);
     p.level().setBlockAndUpdate(base.east().above(), Blocks.STONE_SLAB.defaultBlockState());
     p.setPos(p.getX(), base.getY() + 0.25, p.getZ());
-    checkLanding(h, p, base.getY() + 1.5, true);
+    checkLanding(h, p, base.getY() + 1.5);
+  }
+
+  @GameTest(template = "empty")
+  public static void hangAndLookAwayBeforeLanding(GameTestHelper h) {
+    var p = ledgePlayer(h);
+    wall(p, 2);
+    double top = p.blockPosition().getY() + 2;
+    p.setPos(p.getX(), top - 0.75, p.getZ());
+    gripStep(p, Grip.CLIMBING);
+    var position = p.position();
+    gripStep(p, Grip.HANGING);
+    p.setYRot(90);
+    for (int i = 0; i < 20; i++) gripStep(p, Grip.HANGING);
+    h.assertTrue(
+        p.onClimbable() && p.position().distanceTo(position) < 1e-5 && p.getYRot() == 90,
+        "hanging interrupts a pull-up immediately and allows looking away");
+    checkLanding(h, p, top);
+  }
+
+  @GameTest(template = "empty")
+  public static void removedWallReleasesHang(GameTestHelper h) {
+    var p = ledgePlayer(h);
+    var base = p.blockPosition();
+    wall(p, 4);
+    gripStep(p, Grip.CLIMBING);
+    gripStep(p, Grip.HANGING);
+    double y = p.getY();
+    for (int i = 0; i < 4; i++)
+      p.level().setBlockAndUpdate(base.east().above(i), Blocks.AIR.defaultBlockState());
+    gripStep(p, Grip.HANGING);
+    h.assertTrue(
+        !p.onClimbable() && !p.getData(ModAttachments.PLAYER).body.climbEngaged && p.getY() < y,
+        "a removed wall cannot support a hang");
+    h.succeed();
+  }
+
+  private static void checkHangCost(GameTestHelper h, double climb, double hang, String resource) {
+    h.assertTrue(
+        climb > 0 && Math.abs(hang / climb - 0.75) < 0.01,
+        resource + " hanging cost should be 75% of climbing: " + hang + " / " + climb);
+  }
+
+  @GameTest(template = "empty")
+  public static void hangCostsThreeQuartersOfClimbing(GameTestHelper h) {
+    var p = ledgePlayer(h);
+    wall(p, 5);
+    tick(p); // Establish the movement baseline so ascent includes the per-block cost.
+    var d = p.getData(ModAttachments.PLAYER);
+    double stamina = d.stamina.current, legs = d.body.legs.current;
+    double left = d.left.endurance.current, right = d.right.endurance.current;
+    gripStep(p, Grip.CLIMBING);
+    double afterClimb = d.stamina.current, legsAfter = d.body.legs.current;
+    double leftAfter = d.left.endurance.current, rightAfter = d.right.endurance.current;
+    double distance = d.body.sessionClimbDistance;
+    gripStep(p, Grip.HANGING);
+    checkHangCost(h, stamina - afterClimb, afterClimb - d.stamina.current, "stamina");
+    checkHangCost(h, legs - legsAfter, legsAfter - d.body.legs.current, "legs");
+    checkHangCost(h, left - leftAfter, leftAfter - d.left.endurance.current, "left arm");
+    checkHangCost(h, right - rightAfter, rightAfter - d.right.endurance.current, "right arm");
+    h.assertTrue(
+        distance > 0 && d.body.sessionClimbDistance == distance && d.body.activity.equals("hanging"),
+        "hanging adds no climbing distance");
+    h.succeed();
+  }
+
+  @GameTest(template = "empty")
+  public static void controlledWallSlide(GameTestHelper h) {
+    var p = ledgePlayer(h);
+    wall(p, 7);
+    p.setPos(p.getX(), p.getY() + 3, p.getZ());
+    gripStep(p, Grip.CLIMBING);
+    gripStep(p, Grip.HANGING);
+    p.setYRot(90);
+    var start = p.position();
+    for (int i = 1; i <= 20; i++) {
+      gripStep(p, Grip.SLIDING);
+      h.assertTrue(
+          p.onClimbable() && p.position().distanceTo(start.add(0, -0.05 * i, 0)) < 1e-5,
+          "controlled descent follows the original wall at one block per second");
+    }
+    double y = p.getY();
+    gripStep(p, Grip.HANGING);
+    h.assertTrue(
+        p.onClimbable() && Math.abs(p.getY() - y) < 1e-5,
+        "hanging stops a slide immediately");
+    gripStep(p, Grip.CLIMBING);
+    h.assertTrue(
+        p.getY() > y,
+        "can resume climbing after sliding");
+    h.succeed();
+  }
+
+  @GameTest(template = "empty")
+  public static void exhaustedSlideFallsFreely(GameTestHelper h) {
+    var p = ledgePlayer(h);
+    var d = p.getData(ModAttachments.PLAYER);
+    wall(p, 7);
+    p.setPos(p.getX(), p.getY() + 3, p.getZ());
+    gripStep(p, Grip.CLIMBING);
+    gripStep(p, Grip.SLIDING);
+    double y = p.getY();
+    d.stamina.current = 0;
+    p.fallDistance = 2;
+    gripStep(p, Grip.SLIDING);
+    double drop = y - p.getY();
+    h.assertTrue(
+        d.body.climbExhausted
+            && !d.body.climbEngaged
+            && !p.onClimbable()
+            && drop > 0.05
+            && p.fallDistance >= 2,
+        "exhaustion releases slide without cancelling fall distance");
+    y = p.getY();
+    gripStep(p, Grip.SLIDING);
+    h.assertTrue(
+        !p.onClimbable() && y - p.getY() > drop,
+        "gravity accelerates the unassisted fall");
+    h.succeed();
   }
 
   @GameTest(template = "empty")
@@ -180,11 +298,11 @@ public final class ReleaseRegressionTests {
     wall(p, 2);
     p.setPos(p.getX(), base.getY() + 1.5, p.getZ());
     p.level().setBlockAndUpdate(base.east().above(3), Blocks.STONE.defaultBlockState());
-    gripStep(p, true, false);
+    gripStep(p, Grip.HANGING);
     h.assertTrue(
         p.onClimbable(), "can hang below the overhang");
     for (int i = 0; i < 15; i++) {
-      gripStep(p, true, i == 0);
+      gripStep(p, Grip.CLIMBING);
       h.assertTrue(
           p.getBoundingBox().maxX <= base.getX() + 1 + 1e-5
               && p.level().noCollision(p, p.getBoundingBox()),
@@ -376,14 +494,14 @@ public final class ReleaseRegressionTests {
         new net.minecraft.network.RegistryFriendlyByteBuf(
             io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
     try {
-      for (var input :
-          new ClimbInputPayload[] {
-            new ClimbInputPayload(true, false, true), new ClimbInputPayload(true, true, false)
-          }) {
-        ClimbInputPayload.STREAM_CODEC.encode(buf, input);
-        h.assertTrue(
-            ClimbInputPayload.STREAM_CODEC.decode(buf).equals(input),
-            "intent codec preserves independent grip, ascent and movement input");
+      for (var grip : Grip.values()) {
+        for (boolean moving : new boolean[] {false, true}) {
+          var input = new ClimbInputPayload(grip, moving);
+          ClimbInputPayload.STREAM_CODEC.encode(buf, input);
+          h.assertTrue(
+              ClimbInputPayload.STREAM_CODEC.decode(buf).equals(input),
+              "intent codec preserves grip mode and independent movement input");
+        }
       }
     } finally {
       buf.release();

@@ -10,6 +10,7 @@ import physical_progression.config.ConditioningClientConfig;
 import physical_progression.network.ModNetworking.ClientSnapshot;
 
 public final class ConditioningHud {
+  private static final String[] RESOURCES = {"stamina", "legs", "left", "right", "breath"};
   private static Object playerIdentity;
   private static long lastId;
   private static int toastTicks;
@@ -79,8 +80,16 @@ public final class ConditioningHud {
     long now = System.nanoTime();
     float elapsed = lastFrame == 0 ? 0.016f : Math.min(0.1f, (now - lastFrame) / 1_000_000_000f);
     lastFrame = now;
-    for (String key : new String[] {"stamina", "legs", "left", "right", "breath"}) {
-      double current = key.equals("breath") ? d.resources.getInt("air") / 20.0 : d.resource(key);
+    float textScale = ConditioningClientConfig.HUD_TEXT_SCALE.get().floatValue();
+    int x = 33, w = 44;
+    for (String key : RESOURCES) {
+      var label = Component.translatable("hud.physical_progression.short_" + key);
+      x = Math.max(x, 12 + (int) Math.ceil(mc.font.width(label) * textScale));
+    }
+    int baselineOffset = Math.round((8 - mc.font.lineHeight * textScale) / 2);
+    for (String key : RESOURCES) {
+      double current =
+          key.equals("breath") ? d.resources.getInt("air") / 20.0 : d.resource(key);
       double max =
           key.equals("breath") ? d.resources.getInt("airMax") / 20.0 : d.resource(key + "Max");
       double ratio = Math.clamp(current / Math.max(1, max), 0, 1);
@@ -96,9 +105,8 @@ public final class ConditioningHud {
       visibility.put(key, opacity);
       if (opacity < 0.05f) continue;
       int alpha = (int) (opacity * 255) << 24;
-      float textScale = ConditioningClientConfig.HUD_TEXT_SCALE.get().floatValue();
       g.pose().pushPose();
-      g.pose().translate(8, y, 0);
+      g.pose().translate(8, y + baselineOffset, 0);
       g.pose().scale(textScale, textScale, 1);
       g.drawString(
           mc.font,
@@ -107,14 +115,13 @@ public final class ConditioningHud {
           0,
           alpha | 0xDDDDDD);
       g.pose().popPose();
-      int x = 33, w = 44;
       g.fill(x - 1, y + 1, x + w + 1, y + 7, ((int) (opacity * 100) << 24) | 0x101010);
       g.fill(x, y + 2, x + w, y + 6, ((int) (opacity * 100) << 24) | 0x777777);
       int color = key.equals("breath") ? 0x62B6DB : ConditioningBar.color(ratio) & 0xFFFFFF;
       g.fill(x, y + 2, x + (int) (w * ratio), y + 6, alpha | color);
       if (ratio <= 0.2) {
         g.pose().pushPose();
-        g.pose().translate(x + w + 4, y, 0);
+        g.pose().translate(x + w + 4, y + baselineOffset, 0);
         g.pose().scale(textScale, textScale, 1);
         g.drawString(mc.font, Math.round(ratio * 100) + "%", 0, 0, alpha | 0xFFBD75);
         g.pose().popPose();
@@ -132,31 +139,28 @@ public final class ConditioningHud {
       g.pose().pushPose();
       g.pose().translate(g.guiWidth() - 6 - 200 * toastScale, 8, 0);
       g.pose().scale(toastScale, toastScale, 1);
-      int x = 0;
-      physical_progression.client.widget.VanillaTheme.frame(g, x, 8, 200, 53);
+      physical_progression.client.widget.VanillaTheme.frame(g, 0, 0, 200, 53);
       g.drawString(
           mc.font,
           Component.translatable("ui.physical_progression.training_complete"),
-          x + 9,
-          16,
+          9,
+          8,
           0xFFE6D39E);
       g.drawString(
           mc.font,
           Component.translatable("activity.physical_progression." + t.getString("activity")),
-          x + 9,
-          29,
+          9,
+          21,
           0xFFE3DDCD);
-      g.drawString(mc.font, String.format(Locale.ROOT, "+%.2f XP", xp), x + 9, 42, 0xFFB6CB9D);
+      g.drawString(mc.font, String.format(Locale.ROOT, "+%.2f XP", xp), 9, 34, 0xFFB6CB9D);
       boolean adapted =
           t.getDouble("maxAfter") > t.getDouble("maxBefore")
-              || t.getAllKeys().stream().anyMatch(k -> k.endsWith("Growth") && t.getDouble(k) > 0);
-      if (adapted)
-        g.drawString(
-            mc.font,
-            Component.translatable("ui.physical_progression.adaptation"),
-            x + 90,
-            42,
-            0xFFE6D39E);
+              || t.getAllKeys().stream()
+                  .anyMatch(k -> k.endsWith("Growth") && t.getDouble(k) > 0);
+      if (adapted) {
+        var label = Component.translatable("ui.physical_progression.adaptation");
+        g.drawString(mc.font, label, 191 - mc.font.width(label), 34, 0xFFE6D39E);
+      }
       g.pose().popPose();
     }
   }
