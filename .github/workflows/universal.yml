@@ -1,0 +1,42 @@
+name: Universal NeoForge JAR
+on:
+  push:
+    tags:
+      - 'v*-universal-neoforge'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  universal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - run: echo "JAVA21_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: temurin
+      - run: echo "JAVA25_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare tagged Minecraft projects
+        run: python compatibility/prepare.py
+      - name: Build the universal JAR
+        run: python compatibility/universal.py
+      - name: Run six GameTest suites against the installed JAR
+        run: python compatibility/test_universal.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: universal-neoforge
+          path: |
+            build/universal/*/jars/*.jar
+            build/universal/*/tests/*/test.log
