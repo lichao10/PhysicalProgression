@@ -91,6 +91,7 @@
   "state.physical_progression.fatigued": "疲劳",
   "state.physical_progression.exhausted": "力竭",
   "state.physical_progression.recovering": "恢复中",
+  "activity.physical_progression.exercise": "器械训练",
   "activity.physical_progression.rest": "休息",
   "activity.physical_progression.sprinting": "疾跑",
   "activity.physical_progression.walking": "行走",

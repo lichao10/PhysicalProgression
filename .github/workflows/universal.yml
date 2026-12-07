@@ -39,4 +39,5 @@ jobs:
           name: universal-neoforge
           path: |
             build/universal/*/jars/*.jar
+            build/universal/*/sdk/*.zip
             build/universal/*/tests/*/test.log

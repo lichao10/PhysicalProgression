@@ -107,12 +107,12 @@ def test(v):
     report = log.read_text("utf8", errors="replace")
     if (
         result.returncode
-        or "All 42 required tests passed" not in report
+        or "All 47 required tests passed" not in report
         or "Physical Progression loaded for Minecraft " + v not in report
     ):
         print(report[-1400:])
         raise RuntimeError(f"{v}: inspect {log}")
-    print(v, "all 42 passed", flush=True)
+    print(v, "all 47 passed", flush=True)
 
 
 if __name__ == "__main__":
