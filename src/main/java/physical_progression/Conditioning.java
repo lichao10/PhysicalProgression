@@ -12,6 +12,7 @@ public final class Conditioning {
   public static final String MOD_ID = "physical_progression";
 
   public Conditioning(IEventBus bus, ModContainer container) {
+    physical_progression.integration.ProgressionService.initialize();
     physical_progression.network.ModNetworking.ClientSnapshot.init();
     ModAttachments.REGISTER.register(bus);
     container.registerConfig(ModConfig.Type.SERVER, ConditioningConfig.SPEC);
