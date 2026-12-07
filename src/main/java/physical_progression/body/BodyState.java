@@ -23,6 +23,9 @@ public final class BodyState {
   public double breathSpent;
   public int breathStartAir, breathLastAir, breathMaximum, breathTicks;
   public final java.util.ArrayDeque<CompoundTag> history = new java.util.ArrayDeque<>();
+  // One server-side receipt window across relogs, respawns and retries from different add-ons.
+  public final java.util.LinkedHashSet<java.util.UUID> appliedOperations = new java.util.LinkedHashSet<>();
+  public boolean externalActivity;
   public int sessionTicks, sessionIdle, trainingKinds, sessionKinds;
   public long completedId;
   public CompoundTag lastSession = new CompoundTag();
@@ -78,6 +81,8 @@ public final class BodyState {
     t.putInt("sessionIdle", sessionIdle);
     t.putInt("sessionKinds", sessionKinds);
     t.putString("sessionActivity", sessionActivity);
+    if (!appliedOperations.isEmpty())
+      t.putString("apiOperations", String.join(",", appliedOperations.stream().map(java.util.UUID::toString).toList()));
     var loads = new CompoundTag();
     for (var a : BodyAbility.values()) loads.putDouble(a.key(), pending.getOrDefault(a, 0.0));
     t.put("pending", loads);
@@ -98,6 +103,21 @@ public final class BodyState {
   }
 
   public void read(CompoundTag t) {
+    externalActivity = false;
+    appliedOperations.clear();
+    String receipts = t.getStringOr("apiOperations", "");
+    int limit = physical_progression.api.PhysicalProgressionAPI.RECENT_OPERATIONS;
+    if (!receipts.isEmpty() && receipts.length() <= limit * 37) {
+      for (String id : receipts.split(",", limit + 1)) {
+        if (appliedOperations.size() >= limit) break;
+        if (id.length() != 36) continue;
+        try {
+          appliedOperations.add(java.util.UUID.fromString(id));
+        } catch (IllegalArgumentException ignored) {
+          // Corrupt receipts must not prevent loading the rest of a player's save.
+        }
+      }
+    }
     diveDamaged = t.getBooleanOr("diveDamaged", false);
     for (var a : BodyAbility.values())
       abilities.get(a).read(t.getCompoundOrEmpty("abilities").getCompoundOrEmpty(a.key()));

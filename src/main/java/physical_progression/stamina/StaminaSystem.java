@@ -62,7 +62,9 @@ public final class StaminaSystem {
               * (gentleWalk ? ConditioningConfig.WALK_RECOVERY.get() : 1));
     if (c.current <= 0 || b.legs.current <= 0) p.setSprinting(false);
     if (!p.isInWater() && p.getAirSupply() >= p.getMaxAirSupply() * 0.95) b.diveDamaged = false;
-    BodyTrainingSystem.tick(d, moving || b.climbEngaged);
+    if (b.externalActivity && !moving && !b.climbEngaged) b.activity = "exercise";
+    BodyTrainingSystem.tick(d, moving || b.climbEngaged || b.externalActivity);
+    b.externalActivity = false;
     BreathTrainingSystem.tick(p, d);
     BodyTrainingSystem.recovered(d);
     BodyPerformanceSystem.tick(p, d, moving && sprint);
