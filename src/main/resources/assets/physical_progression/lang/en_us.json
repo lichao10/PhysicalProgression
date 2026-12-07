@@ -91,6 +91,7 @@
   "state.physical_progression.fatigued": "Fatigued",
   "state.physical_progression.exhausted": "Exhausted",
   "state.physical_progression.recovering": "Recovering",
+  "activity.physical_progression.exercise": "Exercise",
   "activity.physical_progression.rest": "Resting",
   "activity.physical_progression.sprinting": "Sprinting",
   "activity.physical_progression.walking": "Walking",

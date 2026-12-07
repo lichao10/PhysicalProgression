@@ -11,6 +11,11 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.*;
+import physical_progression.api.PhysicalProgressionAPI;
+import physical_progression.api.PhysicalProgressionAPI.Exercise;
+import physical_progression.api.PhysicalProgressionAPI.ResourceCost;
+import physical_progression.api.PhysicalProgressionAPI.Result;
+import physical_progression.api.PhysicalProgressionAPI.Training;
 import physical_progression.arm.*;
 import physical_progression.attachment.*;
 import physical_progression.body.*;
@@ -578,6 +583,156 @@ public final class ReleaseRegressionTests {
         d.body.history.getLast().getDoubleOr("recoveryXp", 0.0) == 10,
         net.minecraft.network.chat.Component.literal(
             "cumulative recovery belongs to most recent valid training"));
+    h.succeed();
+  }
+
+  @ConditioningGameTest(template = "empty")
+  public static void apiSnapshotsAndSpendOnly(GameTestHelper h) {
+    var api = PhysicalProgressionAPI.get();
+    var p = new TestPlayer(h);
+    var d = p.getData(ModAttachments.PLAYER);
+    var before = api.getResources(p);
+    var attributes = api.getAttributes(p);
+    var id = UUID.randomUUID();
+    var cost = new ResourceCost(3, 2, 1, 4);
+    h.assertTrue(
+        api.tryConsume(p, id, cost) == Result.APPLIED
+            && api.tryConsume(p, id, cost) == Result.DUPLICATE
+            && api.recordTraining(p, new Training(id, Exercise.FULL_BODY, cost, 1))
+                == Result.DUPLICATE,
+        net.minecraft.network.chat.Component.literal("a spend ID cannot be reused for training"));
+    var after = api.getResources(p);
+    h.assertTrue(
+        before.stamina().current() == before.stamina().maximum()
+            && before.stamina().current() - after.stamina().current() == 3
+            && before.legs().current() - after.legs().current() == 2
+            && before.leftArm().current() - after.leftArm().current() == 1
+            && before.rightArm().current() - after.rightArm().current() == 4
+            && attributes.cardio() == d.body.value(CARDIO)
+            && attributes.leftArmStrength() == d.left.strength
+            && attributes.rightArmStrength() == d.right.strength,
+        net.minecraft.network.chat.Component.literal("snapshots keep the original resource values"));
+    h.assertTrue(
+        !api.getTrainingState(p).active() && d.body.pending.isEmpty()
+            && d.left.endurance.load == 0 && d.right.endurance.load == 0,
+        net.minecraft.network.chat.Component.literal("spending alone adds no training stimulus"));
+    h.succeed();
+  }
+
+  @ConditioningGameTest(template = "empty")
+  public static void apiInsufficientCostIsAtomicAndRetryable(GameTestHelper h) {
+    var api = PhysicalProgressionAPI.get();
+    var p = new TestPlayer(h);
+    var d = p.getData(ModAttachments.PLAYER);
+    d.right.endurance.current = 0;
+    var before = api.getResources(p);
+    var training = new Training(UUID.randomUUID(), Exercise.PULL, new ResourceCost(4, 1, 2, 2), 1);
+    h.assertTrue(
+        api.recordTraining(p, training) == Result.INSUFFICIENT
+            && api.getResources(p).equals(before)
+            && !api.getTrainingState(p).active()
+            && d.left.endurance.load == 0 && d.body.pending.isEmpty(),
+        net.minecraft.network.chat.Component.literal("one exhausted arm blocks the entire charge"));
+    d.right.endurance.current = 2;
+    h.assertTrue(
+        api.recordTraining(p, training) == Result.APPLIED
+            && api.getResources(p).rightArm().current() == 0
+            && d.left.endurance.load > 0 && d.right.endurance.load > 0,
+        net.minecraft.network.chat.Component.literal("a declined request can succeed after recovery"));
+    h.succeed();
+  }
+
+  @ConditioningGameTest(template = "empty")
+  public static void apiTrainingSettlesOnce(GameTestHelper h) {
+    var api = PhysicalProgressionAPI.get();
+    var p = new TestPlayer(h);
+    var d = p.getData(ModAttachments.PLAYER);
+    var cost = new ResourceCost(25, 12, 0, 0);
+    var id = UUID.randomUUID();
+    var training = new Training(id, Exercise.CARDIO, cost, 1);
+    var before = api.getResources(p);
+    h.assertTrue(
+        api.recordTraining(p, training) == Result.APPLIED
+            && api.getTrainingState(p).active() && api.getTrainingState(p).load() == 25
+            && d.body.abilities.get(CARDIO).xp == 0,
+        net.minecraft.network.chat.Component.literal("training is pending until normal settlement"));
+    double pending = d.body.pending.getOrDefault(CARDIO, 0.0);
+    h.assertTrue(
+        pending > 0 && api.recordTraining(p, training) == Result.DUPLICATE
+            && api.tryConsume(p, id, cost) == Result.DUPLICATE
+            && before.stamina().current() - api.getResources(p).stamina().current() == 25
+            && d.body.pending.getOrDefault(CARDIO, 0.0) == pending,
+        net.minecraft.network.chat.Component.literal("replaying a training ID adds no cost or growth"));
+    int delay = physical_progression.config.ConditioningConfig.SESSION_DELAY.get();
+    for (int i = 0; i < delay + 5; i++) tick(p);
+    h.assertTrue(
+        !api.getTrainingState(p).active() && d.body.history.size() == 1
+            && d.body.abilities.get(CARDIO).xp > 0 && d.body.pending.isEmpty(),
+        net.minecraft.network.chat.Component.literal("one workout settles once through idle ticks"));
+    h.succeed();
+  }
+
+  @ConditioningGameTest(template = "empty")
+  public static void apiReplayProtectionSurvivesReload(GameTestHelper h) {
+    var api = PhysicalProgressionAPI.get();
+    var p = new TestPlayer(h);
+    var d = p.getData(ModAttachments.PLAYER);
+    var training = new Training(UUID.randomUUID(), Exercise.LOWER_BODY, new ResourceCost(4, 3, 0, 0), 1);
+    h.assertTrue(
+        api.recordTraining(p, training) == Result.APPLIED,
+        net.minecraft.network.chat.Component.literal("the original workout is accepted"));
+    var saved = d.body.save();
+    var other = new TestPlayer(h);
+    h.assertTrue(
+        api.recordTraining(other, training) == Result.APPLIED,
+        net.minecraft.network.chat.Component.literal("request IDs are scoped to one player"));
+    var restored = new TestPlayer(h);
+    restored.getData(ModAttachments.PLAYER).body.read(saved);
+    var before = api.getResources(restored);
+    h.assertTrue(
+        api.recordTraining(restored, training) == Result.DUPLICATE
+            && api.getResources(restored).equals(before)
+            && api.getTrainingState(restored).load() == 4,
+        net.minecraft.network.chat.Component.literal("reloaded player data rejects the same workout"));
+    h.succeed();
+  }
+
+  @ConditioningGameTest(template = "empty")
+  public static void apiRejectsInvalidAndCreativeTraining(GameTestHelper h) {
+    var api = PhysicalProgressionAPI.get();
+    // This test player has no packet listener to receive a game mode change.
+    var p = new TestPlayer(h) {
+      @Override
+      public boolean isCreative() {
+        return true;
+      }
+    };
+    var before = api.getResources(p);
+    var id = UUID.randomUUID();
+    var cost = new ResourceCost(3, 0, 2, 2);
+    for (Runnable invalid : new Runnable[] {
+      () -> new ResourceCost(-1, 0, 0, 0),
+      () -> new ResourceCost(1, Double.NaN, 0, 0),
+      () -> new ResourceCost(0, 0, 0, 0),
+      () -> new Training(id, Exercise.UPPER_BODY, cost, 0),
+      () -> new Training(id, Exercise.UPPER_BODY, cost, Double.POSITIVE_INFINITY),
+      () -> new Training(id, Exercise.UPPER_BODY, cost, 9),
+      () -> new Training(id, Exercise.LOWER_BODY, cost, 1)
+    }) {
+      boolean rejected = false;
+      try {
+        invalid.run();
+      } catch (IllegalArgumentException expected) {
+        rejected = true;
+      }
+      h.assertTrue(rejected, net.minecraft.network.chat.Component.literal("invalid input rejected"));
+    }
+    h.assertTrue(
+        api.tryConsume(p, id, cost) == Result.INELIGIBLE
+            && api.recordTraining(p, new Training(id, Exercise.UPPER_BODY, cost, 1))
+                == Result.INELIGIBLE
+            && api.getResources(p).equals(before) && !api.getTrainingState(p).active(),
+        net.minecraft.network.chat.Component.literal("creative mode cannot spend or train"));
     h.succeed();
   }
 }
