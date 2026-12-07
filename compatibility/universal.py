@@ -55,7 +55,7 @@ def release(v):
 def relocate(src, v):
     # Keep mod ids, translations, data paths and registry keys intact.
     src = re.sub(
-        r'(?<![\w."])physical_progression\.', NAME + "." + prefix(v) + ".", src
+        r'(?<![\w."])physical_progression\.(?!api[.;])', NAME + "." + prefix(v) + ".", src
     )
     return src.replace(
         "package physical_progression;",
@@ -160,7 +160,25 @@ def build():
     neo_ranges, mixins = [], []
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
         for i, v in enumerate(versions):
-            entries.update(build_classes(v, Path(tmp), i == 0))
+            classes = build_classes(v, Path(tmp), i == 0)
+            # Keep a single Java 21 API. Every implementation compiles against identical sources.
+            with sources(v) as archive:
+                path = (
+                    "src/main/java/physical_progression/api/PhysicalProgressionAPI.java"
+                )
+                if (
+                    archive.read(path).decode("utf8").splitlines()
+                    != (ROOT / path).read_text("utf8").splitlines()
+                ):
+                    raise ValueError(f"Public API differs for {v}")
+            for name, data in classes.items():
+                if name.startswith("physical_progression/api/") and i:
+                    if name not in entries:
+                        raise ValueError(f"Unexpected API class {name} for {v}")
+                    continue
+                if name in entries:
+                    raise ValueError(f"Duplicate class {name} for {v}")
+                entries[name] = data
             with ZipFile(release(v)) as original:
                 meta = original.read("META-INF/neoforge.mods.toml").decode()
                 info = tomllib.loads(meta)
@@ -220,6 +238,29 @@ def build():
         )
         == 65
     )
+    assert info["license"] == "MIT"
+    api = {
+        n: data
+        for n, data in entries.items()
+        if n.startswith("physical_progression/api/")
+    }
+    assert "physical_progression/api/PhysicalProgressionAPI.class" in api
+    assert all(int.from_bytes(data[6:8], "big") == 65 for data in api.values())
+    assert not any(re.search(r"/mc[0-9]+/api/", n) for n in entries)
+    api["LICENSE"] = entries["LICENSE"]
+    sdk = WORK / "sdk"
+    sdk.mkdir(exist_ok=True)
+    library = sdk / f"PhysicalProgression-api-{VERSION}.jar"
+    jarfile(library, api)
+    docs = {
+        name: (ROOT / name).read_text("utf8").encode()
+        for name in ("API.md", "API.zh-CN.md", "LICENSE")
+    }
+    docs[library.name] = library.read_bytes()
+    docs["PhysicalProgressionAPI.java"] = (
+        ROOT / "src/main/java/physical_progression/api/PhysicalProgressionAPI.java"
+    ).read_text("utf8").encode()
+    jarfile(sdk / f"PhysicalProgression-api-{VERSION}.zip", docs)
     jarfile(UNIVERSAL, entries)
     print(UNIVERSAL, hashlib.sha256(UNIVERSAL.read_bytes()).hexdigest(), flush=True)
 

@@ -16,8 +16,14 @@ Physical Progression is a Minecraft mod that develops your character's physical 
 
 ## Installation
 
-[Download the universal NeoForge JAR](https://github.com/lichao10/PhysicalProgression/releases/tag/v1.0.3-universal-neoforge). One file supports Minecraft **1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and 26.2**. Use Java 21 for these 1.21 versions and Java 25 for both 26 versions.
+[Download the universal NeoForge JAR](https://github.com/lichao10/PhysicalProgression/releases/tag/v1.1.0-universal-neoforge). One file supports Minecraft **1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and 26.2**. Use Java 21 for these 1.21 versions and Java 25 for both 26 versions.
 
-Remove the previous Physical Progression JAR before installing the universal file. In multiplayer, use the same JAR and Minecraft version on both sides. Version 1.0.3 retains the 1.0.2 save keys, configuration and network protocol. Integrations that directly reference internal Java classes or mixins need to account for the new version-specific packages.
+Remove the previous Physical Progression JAR before installing the universal file. In multiplayer, use the same JAR and Minecraft version on both sides. Version 1.1.0 reads existing saves and retains protocol 7 and the previous controls. New saves also remember the last 128 successful API operations per player.
+
+## Add-on development
+
+[Public API v1](API.md) provides immutable player snapshots and server-side operations to spend resources or record training. The optional SDK ZIP is for compilation only. Players only need the universal mod. Third-party integrations are distributed separately when available.
+
+Physical Progression 1.1.0 is released under the [MIT License](LICENSE).
 
 [Build and test the universal JAR](compatibility/README.md)
