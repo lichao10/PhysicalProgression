@@ -16,8 +16,14 @@ Physical Progression 是一个通过日常活动提升角色身体能力的 Mine
 
 ## 安装
 
-[下载 NeoForge 通用 JAR](https://github.com/lichao10/PhysicalProgression/releases/tag/v1.0.3-universal-neoforge)。同一文件支持 Minecraft **1.21.1、1.21.4、1.21.8、1.21.11、26.1.2 和 26.2**。上述 1.21 版本使用 Java 21，两个 26 版本使用 Java 25。
+[下载 NeoForge 通用 JAR](https://github.com/lichao10/PhysicalProgression/releases/tag/v1.1.0-universal-neoforge)。同一文件支持 Minecraft **1.21.1、1.21.4、1.21.8、1.21.11、26.1.2 和 26.2**。上述 1.21 版本使用 Java 21，两个 26 版本使用 Java 25。
 
-安装前请移出旧版 Physical Progression，每个实例只保留一个 JAR。联机时客户端与服务端应使用相同的 Minecraft 版本和通用包。1.0.3 沿用 1.0.2 的存档键、配置和网络协议。直接引用内部 Java 类或 Mixin 的第三方扩展需要核对新的版本包名。
+安装前请移出旧版 Physical Progression，每个实例只保留一个 JAR。联机时客户端与服务端应使用相同的 Minecraft 版本和通用包。1.1.0 可读取旧存档，沿用协议 7 和原有按键。新存档还会为每位玩家保留最近 128 次成功的 API 操作编号。
+
+## 附属开发
+
+[公共 API v1](API.zh-CN.md) 提供不可修改的玩家状态快照，支持在服务端扣除资源或记录训练。可选的 SDK 压缩包仅供编译，玩家只需安装通用模组。此版本未内置第三方器械联动。
+
+Physical Progression 1.1.0 采用 [MIT 许可](LICENSE)。
 
 [构建与测试通用包](compatibility/README.md)
